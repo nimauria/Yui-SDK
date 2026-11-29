@@ -1,0 +1,34 @@
+{
+  "name": "@nimauria/yui-sdk",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "Contracts for Yui modules and platform adapters: manifests, module context, normalised platform events and actions, configuration schemas.",
+  "keywords": [
+    "yui",
+    "discord",
+    "teamspeak",
+    "bot",
+    "modules",
+    "sdk"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nimauria/Yui-SDK.git",
+    "directory": "packages/sdk"
+  },
+  "bugs": {
+    "url": "https://github.com/nimauria/Yui-Community/issues"
+  },
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "src"
+  ],
+  "engines": {
+    "node": ">=24.0.0"
+  }
+}
