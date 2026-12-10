@@ -16,7 +16,7 @@ interface FieldBase {
   entitlement?: string;
 }
 
-export type IdKind = 'channel' | 'role' | 'user';
+export type IdKind = 'channel' | 'role' | 'user' | 'connection';
 
 export type ConfigField =
   | (FieldBase & { type: 'boolean'; default: boolean })

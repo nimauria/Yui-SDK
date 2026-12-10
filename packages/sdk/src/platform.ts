@@ -1,16 +1,16 @@
 /**
  * Platform adapter contract, version 1.
  *
- * Adapters translate a platform (Discord, TeamSpeak, …) into normalised
+ * Adapters translate a platform (Discord, TeamSpeak, Twitch, YouTube, …) into normalised
  * events and authorised actions. Anything a platform cannot do is absent
  * from its capability set; callers check `capabilities` instead of assuming
  * parity. Platform-specific detail that has no normalised form travels in
  * `platformData`, which modules must treat as optional.
  */
-export const ADAPTER_CONTRACT_VERSION = '1.0.0';
+export const ADAPTER_CONTRACT_VERSION = '1.4.0';
 
-export type PlatformKind = 'discord' | 'teamspeak';
-export const platformKinds: readonly PlatformKind[] = ['discord', 'teamspeak'];
+export type PlatformKind = 'discord' | 'teamspeak' | 'twitch' | 'youtube';
+export const platformKinds: readonly PlatformKind[] = ['discord', 'teamspeak', 'twitch', 'youtube'];
 
 export const capabilities = [
   // events
@@ -22,6 +22,7 @@ export const capabilities = [
   'events.channel',
   'events.role',
   'events.moderation',
+  'events.stream',
   // messaging
   'actions.message.send',
   'actions.message.embed',
@@ -47,6 +48,9 @@ export const capabilities = [
   'commands.slash',
   'commands.text',
   'interactions.components',
+  // live chat controls
+  'actions.chat.modes',
+  'actions.chat.shield',
   // presence
   'presence.voice-snapshot',
   // commerce
@@ -67,11 +71,11 @@ export const staffPermissions = [
 export type StaffPermission = (typeof staffPermissions)[number];
 
 export interface MemberRef {
-  /** Platform-stable identifier: Discord user id, TeamSpeak client unique identifier. */
+  /** Platform-stable identifier: Discord user id, TeamSpeak client unique identifier, Twitch user id, YouTube channel id. */
   externalId: string;
   displayName?: string;
   isBot?: boolean;
-  /** Role / server group identifiers held on this platform. */
+  /** Role / server group identifiers held on this platform. Live chats use `broadcaster`, `moderator`, `vip`, `subscriber`, `member`. */
   roleIds?: readonly string[];
 }
 
@@ -150,12 +154,64 @@ export interface ConnectionStateEvent extends EventBase {
   detail?: string;
 }
 
+export const streamEventKinds = [
+  'online',
+  'offline',
+  'follow',
+  'subscription',
+  'gift',
+  'tip',
+  'raid',
+  'redemption',
+] as const;
+export type StreamEventKind = (typeof streamEventKinds)[number];
+
+/**
+ * Something that happened on a live stream, normalised across platforms. A
+ * platform only reports the kinds it supports. All viewer-written text is
+ * untrusted.
+ */
+export interface StreamEvent extends EventBase {
+  type: 'stream.event';
+  kind: StreamEventKind;
+  /** Null when anonymous, or not about a person (online, offline). */
+  member: MemberRef | null;
+  /** tip: value in `unit`; raid: viewers; gift: number given; subscription: months. */
+  amount: number | null;
+  /** `bits` or an ISO 4217 currency for tips; otherwise null. */
+  unit: string | null;
+  /** Subscription or membership level as the platform names it. */
+  tier: string | null;
+  /** Message the viewer attached. */
+  message: string | null;
+  /** Channel-point style redemption. */
+  reward: { id: string; title: string } | null;
+  /** online: the stream's title, when the platform gave it. */
+  title?: string | null;
+  /** online: the public address to watch at, when known. */
+  url?: string | null;
+}
+
+/** Live chat restrictions. Omitted fields are left as they are; null turns a timed mode off. */
+export interface ChatModes {
+  /** Minimum seconds between a viewer's messages. */
+  slowSeconds?: number | null;
+  /** Only followers of at least this many minutes may chat. */
+  followersOnlyMinutes?: number | null;
+  subscribersOnly?: boolean;
+  emoteOnly?: boolean;
+  uniqueMessages?: boolean;
+  /** The platform's emergency protection preset. Requires `actions.chat.shield`. */
+  shield?: boolean;
+}
+
 export type PlatformEvent =
   | MemberJoinEvent
   | MemberLeaveEvent
   | MessageCreateEvent
   | MessageDeleteEvent
   | VoiceStateEvent
+  | StreamEvent
   | ConnectionStateEvent;
 
 export type PlatformEventType = PlatformEvent['type'];
@@ -165,6 +221,7 @@ export const platformEventTypes: readonly PlatformEventType[] = [
   'message.create',
   'message.delete',
   'voice.state',
+  'stream.event',
   'connection.state',
 ];
 
@@ -268,6 +325,22 @@ export interface ChannelInfo {
   parentId?: string | null;
 }
 
+export interface VoiceChannelOptions {
+  /** Longer names are cut to the platform limit (Discord 100, TeamSpeak 40 characters). */
+  name: string;
+  /** Category (Discord) or parent channel (TeamSpeak); null or omitted creates at the top level. */
+  parentId?: string | null;
+  /** Largest number of members; 0 or omitted means no limit. Platforms cap it (Discord 99). */
+  userLimit?: number;
+  reason: string;
+}
+
+export interface MoveOptions {
+  reason: string;
+  /** Only move the member if they are still connected to this channel. */
+  fromChannelId?: string;
+}
+
 export interface VoiceParticipant {
   userId: string;
   channelId: string;
@@ -305,6 +378,25 @@ export interface PlatformActions {
     memberIds: readonly string[],
   ): Promise<{ channelId: string }>;
   voiceSnapshot(): Promise<VoiceParticipant[]>;
+  /**
+   * Creates a voice channel that stays until it is deleted, even while empty.
+   * Requires `actions.channel.manage`.
+   */
+  createVoiceChannel(options: VoiceChannelOptions): Promise<{ channelId: string }>;
+  /**
+   * Deletes an empty voice channel. Never removes people: rejects with
+   * `invalid` while anyone is connected, or when the channel is not a voice
+   * channel. Requires `actions.channel.manage`.
+   */
+  deleteChannel(channelId: string, reason: string): Promise<void>;
+  /**
+   * Moves a connected member to another voice channel. Rejects with
+   * `not_found` when they are not connected (or not in `fromChannelId`).
+   * Requires `actions.member.move`.
+   */
+  moveMember(userId: string, channelId: string, options: MoveOptions): Promise<void>;
+  /** Live chat restrictions. Requires `actions.chat.modes` (and `actions.chat.shield` for `shield`). */
+  setChatModes(modes: ChatModes): Promise<void>;
 }
 
 export type PlatformErrorCode =

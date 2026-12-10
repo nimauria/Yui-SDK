@@ -45,9 +45,15 @@ const permissionText = describe<ModulePermission, string>(
     'platform.member.ban': '`ctx.platform.ban` and `ctx.platform.unban`.',
     'platform.member.timeout': '`ctx.platform.timeout`.',
     'platform.member.roles': '`ctx.platform.addRole` and `ctx.platform.removeRole` (Discord roles, TeamSpeak server groups).',
-    'platform.channel.manage': '`ctx.platform.createPrivateThread`.',
+    'platform.member.move': '`ctx.platform.moveMember` (move connected members between voice channels).',
+    'platform.channel.manage': '`ctx.platform.createPrivateThread`, `ctx.platform.createVoiceChannel` and `ctx.platform.deleteChannel` (empty voice channels only).',
     'platform.structure.read': '`ctx.platform.listRoles` and `ctx.platform.listChannels`.',
     'platform.voice.read': '`ctx.platform.voiceSnapshot`.',
+    'platform.chat.modes': '`ctx.platform.setChatModes` (live chat restrictions).',
+    'core.connections': '`ctx.connections`: list, post to and restrict other connections of the same workspace.',
+    'core.connections.mention': 'Ping up to two staff-chosen Discord roles in `ctx.connections.send`.',
+    'core.feed': '`ctx.chat`: search recent live-chat messages held for moderation.',
+    'core.feeds': '`ctx.feeds`: read the newest items of public feeds (videos, clips and posts).',
     'core.moderation': '`ctx.moderation` (numbered cases, history, warnings). Prefer this over raw kick/ban calls.',
     'core.leveling': '`ctx.leveling` (XP awards, ranks, leaderboards).',
     'core.tickets': '`ctx.tickets` (platform-independent support tickets).',
@@ -80,6 +86,7 @@ const eventText = describe<PlatformEventType, string>(
     'message.create': '`events.message.create` | A message in a channel Yui can read, or a direct message to Yui (`isDirect`).',
     'message.delete': '`events.message.delete` | A message was deleted. Content is not included.',
     'voice.state': '`events.voice.state` | A member joined, left or moved between voice channels.',
+    'stream.event': '`events.stream` | Live stream activity: online, offline, follow, subscription, gift, tip, raid, redemption.',
     'connection.state': '(core only) | Connection lifecycle. Used by the core; **not delivered to modules** in Yui 0.1.',
   },
   'event type',
@@ -93,6 +100,9 @@ interface CapabilityDoc {
 const Y = 'yes';
 const N = '—';
 const capabilityText = describe<Capability, CapabilityDoc>(capabilities, {
+  'events.stream': { discord: N, teamspeak: N, text: 'Live stream events. Each platform reports only the kinds it has.' },
+  'actions.chat.modes': { discord: N, teamspeak: N, text: 'Slow, followers-only, subscribers-only, emote-only and unique-message modes.' },
+  'actions.chat.shield': { discord: N, teamspeak: N, text: 'Emergency protection preset (Twitch Shield Mode).' },
   'events.member.join': { discord: `${Y}¹`, teamspeak: Y, text: 'Join events.' },
   'events.member.leave': { discord: `${Y}¹`, teamspeak: Y, text: 'Leave, kick and ban events.' },
   'events.message.create': { discord: `${Y}¹`, teamspeak: Y, text: 'Message events. TeamSpeak: private messages, server chat and the channel Yui sits in.' },
@@ -113,9 +123,9 @@ const capabilityText = describe<Capability, CapabilityDoc>(capabilities, {
   'actions.member.unban': { discord: `${Y}²`, teamspeak: Y, text: 'Lift a ban.' },
   'actions.member.timeout': { discord: `${Y}²`, teamspeak: N, text: 'Native timeout (Discord, up to 28 days). TeamSpeak has no timeout.' },
   'actions.member.roles': { discord: `${Y}²`, teamspeak: Y, text: 'Add or remove Discord roles / TeamSpeak server groups.' },
-  'actions.member.move': { discord: N, teamspeak: N, text: 'Reserved: move a member between voice channels.' },
+  'actions.member.move': { discord: `${Y}²`, teamspeak: Y, text: 'Move a connected member to another voice channel (`moveMember`).' },
   'actions.member.lookup': { discord: Y, teamspeak: Y, text: 'Look up a member (`getMember`).' },
-  'actions.channel.manage': { discord: N, teamspeak: N, text: 'Reserved: create and edit channels.' },
+  'actions.channel.manage': { discord: `${Y}²`, teamspeak: Y, text: 'Create voice channels and delete empty ones (`createVoiceChannel`, `deleteChannel`).' },
   'actions.channel.private-thread': { discord: `${Y}²`, teamspeak: N, text: 'Private threads (used for tickets).' },
   'actions.roles.list': { discord: Y, teamspeak: Y, text: 'List roles / server groups.' },
   'actions.channels.list': { discord: Y, teamspeak: Y, text: 'List channels.' },
@@ -125,6 +135,24 @@ const capabilityText = describe<Capability, CapabilityDoc>(capabilities, {
   'presence.voice-snapshot': { discord: Y, teamspeak: Y, text: 'Who is in which voice channel (`voiceSnapshot`). TeamSpeak also reports idle time.' },
   'monetization.native': { discord: Y, teamspeak: N, text: 'Platform-native purchases (handled by the core, not modules).' },
 }, 'capability');
+
+/** What the live-chat adapters offer. */
+const LIVE_SHARED: readonly Capability[] = [
+  'events.message.create',
+  'events.message.delete',
+  'events.stream',
+  'actions.message.send',
+  'actions.message.delete',
+  'actions.member.ban',
+  'actions.member.ban.temporary',
+  'actions.member.unban',
+  'actions.member.timeout',
+  'actions.member.lookup',
+  'actions.roles.list',
+  'actions.channels.list',
+  'commands.text',
+];
+const TWITCH: readonly Capability[] = [...LIVE_SHARED, 'actions.chat.modes', 'actions.chat.shield'];
 
 const blocks: Record<string, string> = {
   versions: [
@@ -150,11 +178,12 @@ const blocks: Record<string, string> = {
     ...platformEventTypes.map((e) => `| \`${e}\` | ${eventText[e]} |`),
   ].join('\n'),
   capabilities: [
-    '| Capability | Discord | TeamSpeak | Notes |',
-    '| --- | :-: | :-: | --- |',
+    '| Capability | Discord | TeamSpeak | Twitch | YouTube | Notes |',
+    '| --- | :-: | :-: | :-: | :-: | --- |',
     ...capabilities.map((c) => {
       const d = capabilityText[c];
-      return `| \`${c}\` | ${d.discord} | ${d.teamspeak} | ${d.text} |`;
+      const live = (list: readonly Capability[]) => (list.includes(c) ? Y : N);
+      return `| \`${c}\` | ${d.discord} | ${d.teamspeak} | ${live(TWITCH)} | ${live(LIVE_SHARED)} | ${d.text} |`;
     }),
   ].join('\n'),
 };

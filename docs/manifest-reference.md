@@ -16,7 +16,7 @@ they are out of date.
 | --- | --- |
 | `SDK_VERSION` | `0.1.0` |
 | `MANIFEST_VERSION` | `1` |
-| `ADAPTER_CONTRACT_VERSION` | `1.0.0` |
+| `ADAPTER_CONTRACT_VERSION` | `1.4.0` |
 <!-- END GENERATED: versions -->
 
 ## Top-level fields
@@ -141,9 +141,15 @@ rejects with code `unsupported`.
 | `platform.member.ban` | `ctx.platform.ban` and `ctx.platform.unban`. |
 | `platform.member.timeout` | `ctx.platform.timeout`. |
 | `platform.member.roles` | `ctx.platform.addRole` and `ctx.platform.removeRole` (Discord roles, TeamSpeak server groups). |
-| `platform.channel.manage` | `ctx.platform.createPrivateThread`. |
+| `platform.member.move` | `ctx.platform.moveMember` (move connected members between voice channels). |
+| `platform.channel.manage` | `ctx.platform.createPrivateThread`, `ctx.platform.createVoiceChannel` and `ctx.platform.deleteChannel` (empty voice channels only). |
 | `platform.structure.read` | `ctx.platform.listRoles` and `ctx.platform.listChannels`. |
 | `platform.voice.read` | `ctx.platform.voiceSnapshot`. |
+| `platform.chat.modes` | `ctx.platform.setChatModes` (live chat restrictions). |
+| `core.connections` | `ctx.connections`: list, post to and restrict other connections of the same workspace. |
+| `core.connections.mention` | Ping up to two staff-chosen Discord roles in `ctx.connections.send`. |
+| `core.feed` | `ctx.chat`: search recent live-chat messages held for moderation. |
+| `core.feeds` | `ctx.feeds`: read the newest items of public feeds (videos, clips and posts). |
 | `core.moderation` | `ctx.moderation` (numbered cases, history, warnings). Prefer this over raw kick/ban calls. |
 | `core.leveling` | `ctx.leveling` (XP awards, ranks, leaderboards). |
 | `core.tickets` | `ctx.tickets` (platform-independent support tickets). |
@@ -165,6 +171,7 @@ declared are never called.
 | `message.create` | `events.message.create` | A message in a channel Yui can read, or a direct message to Yui (`isDirect`). |
 | `message.delete` | `events.message.delete` | A message was deleted. Content is not included. |
 | `voice.state` | `events.voice.state` | A member joined, left or moved between voice channels. |
+| `stream.event` | `events.stream` | Live stream activity: online, offline, follow, subscription, gift, tip, raid, redemption. |
 | `connection.state` | (core only) | Connection lifecycle. Used by the core; **not delivered to modules** in Yui 0.1. |
 <!-- END GENERATED: event-types -->
 

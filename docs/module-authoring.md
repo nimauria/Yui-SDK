@@ -149,7 +149,12 @@ addRole(userId, roleId, reason) · removeRole(userId, roleId, reason)
 getMember(userId) · listRoles() · listChannels()
 createPrivateThread(parentChannelId, name, memberIds)
 voiceSnapshot()
+createVoiceChannel({ name, parentId?, userLimit?, reason }) · deleteChannel(channelId, reason)
+moveMember(userId, channelId, { reason, fromChannelId? })
 ```
+
+`deleteChannel` only removes empty voice channels. A module that creates channels should record their ids and delete
+only those.
 
 For moderation, **prefer `ctx.moderation.act(...)` over raw `kick`/`ban`/`timeout`**. The core then records a numbered
 case and an audit entry, applies permission, hierarchy and safety checks, delivers the optional private `notice` before

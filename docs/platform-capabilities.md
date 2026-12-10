@@ -17,7 +17,7 @@ if (ctx.has('actions.message.embed')) {
 - A module can declare `requiredCapabilities` per platform in its manifest. It is then not run at all on connections
   that lack them (for example, a module that only makes sense with buttons).
 
-The adapter contract version is `ADAPTER_CONTRACT_VERSION` (currently `1.0.0`).
+The adapter contract version is `ADAPTER_CONTRACT_VERSION` (currently `1.3.0`).
 
 ## Capability table
 
@@ -26,47 +26,50 @@ TeamSpeak columns describe the adapters in the current Yui development release (
 platform simulators. Yui has not launched yet, and adapter behaviour may change before launch.
 
 <!-- BEGIN GENERATED: capabilities -->
-| Capability | Discord | TeamSpeak | Notes |
-| --- | :-: | :-: | --- |
-| `events.member.join` | yes¹ | yes | Join events. |
-| `events.member.leave` | yes¹ | yes | Leave, kick and ban events. |
-| `events.message.create` | yes¹ | yes | Message events. TeamSpeak: private messages, server chat and the channel Yui sits in. |
-| `events.message.delete` | yes | — | Message deletion events. |
-| `events.voice.state` | yes | yes | Voice join, leave and move events. |
-| `events.channel` | — | — | Reserved: channel events. |
-| `events.role` | — | — | Reserved: role / server group events. |
-| `events.moderation` | — | — | Reserved: platform-native moderation events. |
-| `actions.message.send` | yes² | yes | Send messages. TeamSpeak channel messages only reach the channel Yui sits in (its home channel). |
-| `actions.message.embed` | yes² | — | Rich embeds. On TeamSpeak embeds are flattened to text. |
-| `actions.message.components` | yes | — | Buttons, link buttons and select menus. |
-| `actions.message.delete` | yes² | — | Delete messages. TeamSpeak messages have no ids and cannot be deleted. |
-| `actions.message.direct` | yes | yes | Private messages to a member (may be refused by the member's privacy settings). |
-| `actions.message.poke` | — | yes | TeamSpeak poke. |
-| `actions.member.kick` | yes² | yes | Kick from the server. |
-| `actions.member.ban` | yes² | yes | Ban. |
-| `actions.member.ban.temporary` | — | yes | Platform-native temporary bans. Where absent, the core lifts temporary bans itself when they expire. |
-| `actions.member.unban` | yes² | yes | Lift a ban. |
-| `actions.member.timeout` | yes² | — | Native timeout (Discord, up to 28 days). TeamSpeak has no timeout. |
-| `actions.member.roles` | yes² | yes | Add or remove Discord roles / TeamSpeak server groups. |
-| `actions.member.move` | — | — | Reserved: move a member between voice channels. |
-| `actions.member.lookup` | yes | yes | Look up a member (`getMember`). |
-| `actions.channel.manage` | — | — | Reserved: create and edit channels. |
-| `actions.channel.private-thread` | yes² | — | Private threads (used for tickets). |
-| `actions.roles.list` | yes | yes | List roles / server groups. |
-| `actions.channels.list` | yes | yes | List channels. |
-| `commands.slash` | yes | — | Native slash commands. |
-| `commands.text` | — | yes | Prefix text commands (default prefix `!`). |
-| `interactions.components` | yes | — | Component interactions (button clicks, selections). |
-| `presence.voice-snapshot` | yes | yes | Who is in which voice channel (`voiceSnapshot`). TeamSpeak also reports idle time. |
-| `monetization.native` | yes | — | Platform-native purchases (handled by the core, not modules). |
+| Capability | Discord | TeamSpeak | Twitch | YouTube | Notes |
+| --- | :-: | :-: | :-: | :-: | --- |
+| `events.member.join` | yes¹ | yes | — | — | Join events. |
+| `events.member.leave` | yes¹ | yes | — | — | Leave, kick and ban events. |
+| `events.message.create` | yes¹ | yes | yes | yes | Message events. TeamSpeak: private messages, server chat and the channel Yui sits in. |
+| `events.message.delete` | yes | — | yes | yes | Message deletion events. |
+| `events.voice.state` | yes | yes | — | — | Voice join, leave and move events. |
+| `events.channel` | — | — | — | — | Reserved: channel events. |
+| `events.role` | — | — | — | — | Reserved: role / server group events. |
+| `events.moderation` | — | — | — | — | Reserved: platform-native moderation events. |
+| `events.stream` | — | — | yes | yes | Live stream events. Each platform reports only the kinds it has. |
+| `actions.message.send` | yes² | yes | yes | yes | Send messages. TeamSpeak channel messages only reach the channel Yui sits in (its home channel). |
+| `actions.message.embed` | yes² | — | — | — | Rich embeds. On TeamSpeak embeds are flattened to text. |
+| `actions.message.components` | yes | — | — | — | Buttons, link buttons and select menus. |
+| `actions.message.delete` | yes² | — | yes | yes | Delete messages. TeamSpeak messages have no ids and cannot be deleted. |
+| `actions.message.direct` | yes | yes | — | — | Private messages to a member (may be refused by the member's privacy settings). |
+| `actions.message.poke` | — | yes | — | — | TeamSpeak poke. |
+| `actions.member.kick` | yes² | yes | — | — | Kick from the server. |
+| `actions.member.ban` | yes² | yes | yes | yes | Ban. |
+| `actions.member.ban.temporary` | — | yes | yes | yes | Platform-native temporary bans. Where absent, the core lifts temporary bans itself when they expire. |
+| `actions.member.unban` | yes² | yes | yes | yes | Lift a ban. |
+| `actions.member.timeout` | yes² | — | yes | yes | Native timeout (Discord, up to 28 days). TeamSpeak has no timeout. |
+| `actions.member.roles` | yes² | yes | — | — | Add or remove Discord roles / TeamSpeak server groups. |
+| `actions.member.move` | yes² | yes | — | — | Move a connected member to another voice channel (`moveMember`). |
+| `actions.member.lookup` | yes | yes | yes | yes | Look up a member (`getMember`). |
+| `actions.channel.manage` | yes² | yes | — | — | Create voice channels and delete empty ones (`createVoiceChannel`, `deleteChannel`). |
+| `actions.channel.private-thread` | yes² | — | — | — | Private threads (used for tickets). |
+| `actions.roles.list` | yes | yes | yes | yes | List roles / server groups. |
+| `actions.channels.list` | yes | yes | yes | yes | List channels. |
+| `commands.slash` | yes | — | — | — | Native slash commands. |
+| `commands.text` | — | yes | yes | yes | Prefix text commands (default prefix `!`). |
+| `interactions.components` | yes | — | — | — | Component interactions (button clicks, selections). |
+| `actions.chat.modes` | — | — | yes | — | Slow, followers-only, subscribers-only, emote-only and unique-message modes. |
+| `actions.chat.shield` | — | — | yes | — | Emergency protection preset (Twitch Shield Mode). |
+| `presence.voice-snapshot` | yes | yes | — | — | Who is in which voice channel (`voiceSnapshot`). TeamSpeak also reports idle time. |
+| `monetization.native` | yes | — | — | — | Platform-native purchases (handled by the core, not modules). |
 <!-- END GENERATED: capabilities -->
 
 ¹ Discord member and message-content events depend on privileged gateway intents. Nimauria configures these for the Yui
 application. When one is not available, the capability is absent and the dashboard says so.
 
 ² Discord capabilities that need a bot permission (send messages, embed links, manage messages, kick, ban, moderate
-members, manage roles, create private threads) are removed from a server's capability set while Yui lacks that
-permission there. Yui never requests the Administrator permission.
+members, manage roles, create private threads, manage channels, move members) are removed from a server's capability
+set while Yui lacks that permission there. Yui never requests the Administrator permission.
 
 ## Platform notes for module authors
 
@@ -79,6 +82,8 @@ permission there. Yui never requests the Administrator permission.
 - Role hierarchy applies. Yui cannot act on members whose highest role is at or above its own, and the core refuses
   moderation where the moderator's highest role is not above the subject's (`PlatformError` code `hierarchy`).
 - Native timeouts are limited to 28 days.
+- Idle time is not reported: `voiceSnapshot` returns `idleSeconds: null`.
+- `moveMember` also needs Yui to be able to connect to the destination channel.
 
 ### TeamSpeak (TS3 and TS6, ServerQuery)
 

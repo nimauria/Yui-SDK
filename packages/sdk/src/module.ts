@@ -20,6 +20,7 @@ import type {
   PlatformEventType,
   PlatformKind,
   StaffPermission,
+  ChatModes,
 } from './platform.ts';
 import type { TemplateVariables } from './text.ts';
 
@@ -35,9 +36,19 @@ export const modulePermissions = [
   'platform.member.ban',
   'platform.member.timeout',
   'platform.member.roles',
+  'platform.member.move',
   'platform.channel.manage',
   'platform.structure.read',
   'platform.voice.read',
+  'platform.chat.modes',
+  /** Post to, and restrict, other connections of the same workspace. */
+  'core.connections',
+  /** Ping chosen Discord roles in messages posted through `core.connections`. */
+  'core.connections.mention',
+  /** Read recent live-chat messages held for moderation. */
+  'core.feed',
+  /** Read the newest items of public feeds (new videos, clips and posts). */
+  'core.feeds',
   'core.moderation',
   'core.leveling',
   'core.tickets',
@@ -192,7 +203,10 @@ export interface ModerationCase {
 export interface ModerationService {
   /** Records a case and applies it on the platform (with permission and hierarchy checks). */
   act(request: ModerationRequest): Promise<ModerationCase>;
-  history(subjectId: string, options?: { limit?: number; sinceSeconds?: number }): Promise<ModerationCase[]>;
+  history(
+    subjectId: string,
+    options?: { limit?: number; sinceSeconds?: number },
+  ): Promise<ModerationCase[]>;
   getCase(number: number): Promise<ModerationCase | null>;
   /** Count of active warnings within a window, for escalation. */
   activeWarnings(subjectId: string, windowSeconds: number): Promise<number>;
@@ -217,13 +231,29 @@ export interface XpAward {
 }
 
 export interface LevelingService {
-  awardText(member: MemberRef, amount: number, cooldownSeconds: number): Promise<XpAward | null>;
+  awardText(
+    member: MemberRef,
+    amount: number,
+    cooldownSeconds: number,
+  ): Promise<XpAward | null>;
   getRank(userId: string): Promise<RankInfo>;
-  leaderboard(options?: { limit?: number; offset?: number }): Promise<(RankInfo & { displayName: string | null })[]>;
+  leaderboard(options?: {
+    limit?: number;
+    offset?: number;
+  }): Promise<(RankInfo & { displayName: string | null })[]>;
   /** Awards voice XP for observed eligible time (the core rate-limits per member). */
-  awardVoice(member: MemberRef, amount: number, seconds: number): Promise<XpAward | null>;
+  awardVoice(
+    member: MemberRef,
+    amount: number,
+    seconds: number,
+  ): Promise<XpAward | null>;
   /** Manual, audited adjustment (positive or negative). */
-  adjust(member: MemberRef, amount: number, reason: string, by: MemberRef): Promise<XpAward>;
+  adjust(
+    member: MemberRef,
+    amount: number,
+    reason: string,
+    by: MemberRef,
+  ): Promise<XpAward>;
   levelForXp(xp: number): number;
 }
 
@@ -251,16 +281,32 @@ export interface TicketService {
   /** Records the platform channel/thread holding the ticket conversation. */
   attachChannel(ticketId: string, channelId: string): Promise<void>;
   findByChannel(channelId: string): Promise<TicketSummary | null>;
-  addMessage(ticketId: string, author: MemberRef, body: string, attachments?: number): Promise<void>;
-  close(ticketId: string, by: MemberRef, reason?: string): Promise<TicketSummary>;
+  addMessage(
+    ticketId: string,
+    author: MemberRef,
+    body: string,
+    attachments?: number,
+  ): Promise<void>;
+  close(
+    ticketId: string,
+    by: MemberRef,
+    reason?: string,
+  ): Promise<TicketSummary>;
   openCount(openerId: string): Promise<number>;
 }
 
 export interface ModuleStorage {
   get<T = unknown>(key: string): Promise<T | null>;
-  set(key: string, value: unknown, options?: { ttlSeconds?: number }): Promise<void>;
+  set(
+    key: string,
+    value: unknown,
+    options?: { ttlSeconds?: number },
+  ): Promise<void>;
   delete(key: string): Promise<void>;
-  list(prefix: string, limit?: number): Promise<{ key: string; value: unknown }[]>;
+  list(
+    prefix: string,
+    limit?: number,
+  ): Promise<{ key: string; value: unknown }[]>;
   /**
    * Atomically creates `key` if absent. Returns true for exactly one caller
    * across all Yui instances: use it to make scheduled work run once.
@@ -278,7 +324,12 @@ export interface EphemeralCounters {
 
 export interface Scheduler {
   /** Schedules this module's job handler; same idempotency key = scheduled once. */
-  at(when: Date, job: string, payload: Readonly<Record<string, unknown>>, idempotencyKey: string): Promise<void>;
+  at(
+    when: Date,
+    job: string,
+    payload: Readonly<Record<string, unknown>>,
+    idempotencyKey: string,
+  ): Promise<void>;
 }
 
 export interface ModuleLogger {
@@ -294,6 +345,80 @@ export interface ConnectionInfo {
   capabilities: readonly Capability[];
   /** Text command prefix (TeamSpeak). */
   commandPrefix: string;
+}
+
+/** Another connection of the same workspace. */
+export interface PeerConnection {
+  id: string;
+  platform: PlatformKind;
+  name: string;
+  isCurrent: boolean;
+  capabilities: readonly Capability[];
+}
+
+/** Acting across a workspace's connections. Requires `core.connections`. */
+export interface ConnectionDirectory {
+  list(): Promise<PeerConnection[]>;
+  /**
+   * Without `channelId`, posts to the connection's main chat. Mentions stay inert, except
+   * the Discord roles in `pingRoleIds` (at most two, never @everyone), which also needs
+   * `core.connections.mention`. Only pass ids that staff chose in settings.
+   */
+  send(
+    connectionId: string,
+    message: OutgoingMessage,
+    options?: { channelId?: string; pingRoleIds?: readonly string[] },
+  ): Promise<void>;
+  setChatModes(connectionId: string, modes: ChatModes): Promise<void>;
+}
+
+export interface RecentMessage {
+  messageId: string;
+  channelId: string;
+  author: MemberRef;
+  content: string;
+  at: string;
+}
+
+/** Recent live-chat messages on this connection, kept briefly. Requires `core.feed`. */
+export interface RecentChat {
+  /** Newest first, excluding removed messages. `containing` is case-insensitive. */
+  search(query: {
+    containing?: string;
+    authorId?: string;
+    withinSeconds: number;
+    limit?: number;
+  }): Promise<RecentMessage[]>;
+}
+
+/**
+ * What a feed is read from. `youtube` takes a channel id (empty: the community's connected
+ * channel), `twitch-clips` reads the community's connected Twitch channel, `bluesky` takes a
+ * handle and `rss` an https RSS or Atom address.
+ */
+export type FeedKind = 'youtube' | 'twitch-clips' | 'bluesky' | 'rss';
+
+export interface FeedSource {
+  kind: FeedKind;
+  ref: string;
+}
+
+/** A public item, linking to where it is hosted. Titles and names are other people's text. */
+export interface FeedItem {
+  id: string;
+  url: string;
+  title: string;
+  author: string;
+  publishedAt: string;
+}
+
+/**
+ * Public feeds, fetched and cached by Yui. Requires `core.feeds`. Modules cannot reach the
+ * network themselves, and nothing from a feed is downloaded or stored beyond these fields.
+ */
+export interface FeedReader {
+  /** Newest first. May be up to a few minutes old. */
+  latest(source: FeedSource): Promise<FeedItem[]>;
 }
 
 export interface ModuleContext<C = Record<string, unknown>> {
@@ -313,6 +438,9 @@ export interface ModuleContext<C = Record<string, unknown>> {
   readonly storage: ModuleStorage;
   readonly counters: EphemeralCounters;
   readonly schedule: Scheduler;
+  readonly connections: ConnectionDirectory;
+  readonly chat: RecentChat;
+  readonly feeds: FeedReader;
   readonly log: ModuleLogger;
   render(template: string, variables: TemplateVariables): string;
   now(): Date;
@@ -324,7 +452,8 @@ export interface CommandActor extends MemberRef {
   permissions: readonly StaffPermission[];
 }
 
-export type CommandOptionValue = string | number | boolean | MemberInfo | ChannelRef | null;
+export type CommandOptionValue =
+  string | number | boolean | MemberInfo | ChannelRef | null;
 
 export interface CommandInvocation {
   command: string;
@@ -345,7 +474,10 @@ export interface ComponentInteraction {
 }
 
 type EventHandlers<C> = {
-  [K in PlatformEventType]?: (ctx: ModuleContext<C>, event: EventOf<K>) => Promise<void>;
+  [K in PlatformEventType]?: (
+    ctx: ModuleContext<C>,
+    event: EventOf<K>,
+  ) => Promise<void>;
 };
 
 export interface YuiModule<C = Record<string, unknown>> {
@@ -356,12 +488,27 @@ export interface YuiModule<C = Record<string, unknown>> {
   onTick?(ctx: ModuleContext<C>): Promise<void>;
   events?: EventHandlers<C>;
   commands?: Readonly<
-    Record<string, (ctx: ModuleContext<C>, invocation: CommandInvocation) => Promise<void>>
+    Record<
+      string,
+      (ctx: ModuleContext<C>, invocation: CommandInvocation) => Promise<void>
+    >
   >;
   components?: Readonly<
-    Record<string, (ctx: ModuleContext<C>, interaction: ComponentInteraction) => Promise<void>>
+    Record<
+      string,
+      (
+        ctx: ModuleContext<C>,
+        interaction: ComponentInteraction,
+      ) => Promise<void>
+    >
   >;
   jobs?: Readonly<
-    Record<string, (ctx: ModuleContext<C>, payload: Readonly<Record<string, unknown>>) => Promise<void>>
+    Record<
+      string,
+      (
+        ctx: ModuleContext<C>,
+        payload: Readonly<Record<string, unknown>>,
+      ) => Promise<void>
+    >
   >;
 }
